@@ -55,6 +55,14 @@ function parseMediaLink(value) {
   }
 }
 
+function explainMediaError(platform, message) {
+  const detail = typeof message === 'string' && message.trim() ? message.trim() : 'Download failed.';
+  if (platform === 'youtube' && /(?:sign in to confirm|confirm you(?:'|’)re not a bot|not a bot)/i.test(detail)) {
+    return "YouTube requires verification for requests from this hosted server. FrameDrop cannot complete YouTube's verification check, so this video could not be fetched. For a video you uploaded, download it through YouTube Studio or Google Takeout. For other videos, use YouTube's official viewing or offline-download options where available.";
+  }
+  return detail;
+}
+
 const exec = promisify(execFile);
 async function previewCover(media, signal) {
   const opts = { windowsHide: true, signal, timeout: 6000, maxBuffer: 1024 * 1024, encoding: 'buffer' };
@@ -363,7 +371,7 @@ function createServer({ check = checkTools, download = downloadMedia, preview = 
         } catch (error) {
           if (!res.destroyed) {
             if (res.headersSent) res.destroy(error);
-            else json(res, 502, { error: error.message });
+            else json(res, 502, { error: explainMediaError(media.platform, error.message) });
           }
         } finally {
           activePreviews--;
@@ -406,7 +414,7 @@ function createServer({ check = checkTools, download = downloadMedia, preview = 
           directory = undefined;
           result = { id, ...prepared.info };
         } catch (error) {
-          result = { error: `Could not prepare the editor: ${error.message}` };
+          result = { error: `Could not prepare the editor: ${explainMediaError(media.platform, error.message)}` };
         } finally {
           if (directory) await cleanEditor(directory);
           busy = false;
@@ -464,7 +472,7 @@ function createServer({ check = checkTools, download = downloadMedia, preview = 
         terminalStatus = cancelled ? 'cancelled' : 'error';
         job.error = cancelled ? undefined : media.platform === 'youtube' && /\b(?:read(?: operation)?|connect(?:ion)?) timed out\b/i.test(error.message)
           ? 'YouTube stopped sending data. Check your connection and try the download again in a few minutes.'
-          : error.message || 'Download failed.';
+          : explainMediaError(media.platform, error.message);
       } finally {
         await lease?.release();
         if (terminalStatus !== 'ready') {
@@ -532,4 +540,4 @@ if (require.main === module) {
   server.listen(port, host, () => console.log(`Listening on http://${host}:${port}`));
 }
 
-module.exports = { createServer, parseMediaLink, stopDownloader };
+module.exports = { createServer, parseMediaLink, stopDownloader, explainMediaError };

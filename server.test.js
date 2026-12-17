@@ -6,9 +6,18 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const { spawn } = require('node:child_process');
 const { once } = require('node:events');
-const { createServer, parseMediaLink, stopDownloader } = require('./server');
+const { createServer, parseMediaLink, stopDownloader, explainMediaError } = require('./server');
 
 const video = 'https://www.youtube.com/watch?v=abcdefghijk';
+
+test('converts YouTube bot-verification failures into a clear hosted-server explanation', () => {
+  const raw = "Sign in to confirm you're not a bot. Use --cookies-from-browser or --cookies for the authentication.";
+  const message = explainMediaError('youtube', raw);
+  assert.match(message, /hosted server/);
+  assert.match(message, /YouTube Studio or Google Takeout/);
+  assert.doesNotMatch(message, /cookies-from-browser|--cookies/);
+  assert.equal(explainMediaError('instagram', 'Instagram request failed.'), 'Instagram request failed.');
+});
 
 test('accepts individual YouTube URLs and rejects other addresses', () => {
   for (const url of [video, 'https://youtu.be/abcdefghijk', 'https://youtube.com/shorts/abcdefghijk']) {

@@ -1,0 +1,10 @@
+.tools/
+.tsupgrader/
+.github/modernize/
+__pycache__/
+*.py[cod]
+node_modules/
+.env
+.env.*
+!.env.example
+npm-debug.log*
